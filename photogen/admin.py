@@ -12,7 +12,16 @@ class ImageAssetAdmin(admin.ModelAdmin):
 
 @admin.register(GenerationTask)
 class GenerationTaskAdmin(admin.ModelAdmin):
-    list_display = ("id", "user", "mode", "model_name", "status", "cost_rub", "created_at", "finished_at")
+    list_display = (
+        "id",
+        "user",
+        "mode",
+        "model_name",
+        "status",
+        "cost_rub",
+        "created_at",
+        "finished_at",
+    )
     list_filter = ("mode", "status", "created_at")
     search_fields = ("user__username", "error_message")
     readonly_fields = ("created_at", "finished_at")
@@ -21,8 +30,16 @@ class GenerationTaskAdmin(admin.ModelAdmin):
 
 @admin.register(PromptPreset)
 class PromptPresetAdmin(admin.ModelAdmin):
-    list_display = ("kind", "code", "title", "order", "is_active", "updated_at")
-    list_filter = ("kind", "is_active")
-    search_fields = ("code", "title", "template")
+    list_display = (
+        "kind",
+        "code",
+        "title",
+        "location_tag",
+        "order",
+        "is_active",
+        "updated_at",
+    )
+    list_filter = ("kind", "is_active", "location_tag")
+    search_fields = ("code", "title", "template", "location_tag")
     list_editable = ("order", "is_active")
     ordering = ("kind", "order")

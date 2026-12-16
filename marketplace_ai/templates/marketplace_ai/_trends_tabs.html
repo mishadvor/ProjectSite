@@ -1,0 +1,17 @@
+{# Переключатель между тремя страницами трендов. #}
+{# Ожидает в контексте переменную `active_tab`: "sales" | "orders" | "funnel" #}
+
+<div class="btn-group mb-3" role="group" aria-label="Тип трендов">
+    <a href="{% url 'marketplace_ai:wb_trends' %}"
+       class="btn {% if active_tab == 'sales' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+        <i class="bi bi-graph-up"></i> Продажи
+    </a>
+    <a href="{% url 'marketplace_ai:wb_orders_trends' %}"
+       class="btn {% if active_tab == 'orders' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+        <i class="bi bi-graph-up"></i> Заказы
+    </a>
+    <a href="{% url 'marketplace_ai:wb_funnel_trends' %}"
+       class="btn {% if active_tab == 'funnel' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+        <i class="bi bi-graph-up"></i> Воронка
+    </a>
+</div>

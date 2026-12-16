@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Тренды заказов{% endblock %}
+
+{% block content %}
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-graph-up"></i> Тренды заказов</h2>
+        <div class="d-flex gap-2">
+
+            <a href="{% url 'marketplace_ai:wb_delete_data' %}" class="btn btn-outline-danger">
+                <i class="bi bi-trash"></i> Удалить данные (Удаляет продажи, потом исправить на Заказы и др)
+            </a>
+            <a href="{% url 'marketplace_ai:wb_analysis' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> К анализу
+            </a>
+        </div>
+    </div>
+
+    {% include "marketplace_ai/_trends_tabs.html" with active_tab="orders" %}
+
+    {% if not has_data %}
+    <div class="card shadow-sm border-0">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-inbox" style="font-size: 3rem; color: #999;"></i>
+            <p class="text-muted mt-3 mb-0">
+                Пока нет сохранённых данных. Запустите анализ на странице «Анализ» — и данные появятся здесь.
+            </p>
+        </div>
+    </div>
+    {% else %}
+
+    <!-- Плашка с периодом -->
+    <div class="alert alert-light border mb-4">
+        <i class="bi bi-calendar-range"></i>
+        Период: <strong>{{ period_from }} — {{ period_to }}</strong>
+        &nbsp;|&nbsp;
+        Дней: <strong>{{ dates_count }}</strong>
+        &nbsp;|&nbsp;
+        Артикулов: <strong>{{ articles_count }}</strong>
+    </div>
+
+    <!-- График 1: общие продажи по дням -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0"><i class="bi bi-activity"></i> Общие заказы по дням (штуки)</h5>
+            <small class="text-muted"> Отмены вычтены. Сумма по всем артикулам.</small>
+        </div>
+        <div class="card-body">
+            <canvas id="totalChart" height="90"></canvas>
+        </div>
+    </div>
+
+    <!-- Чекбоксы артикулов (только для графика 2) -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h6 class="mb-0">
+                <i class="bi bi-check2-square"></i>
+                Артикулы для нижнего графика
+                <small class="text-muted fw-normal ms-2">(отметьте, чтобы показать линии)</small>
+            </h6>
+            <button type="button" id="resetAllBtn" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-x-circle"></i> Сбросить все
+            </button>
+        </div>
+                <div class="card-body">
+            <div class="row g-2">
+                {% for article in all_articles %}
+                <div class="col-md-6">
+                    <div class="form-check">
+                        <input class="form-check-input article-checkbox" type="checkbox"
+                               value="{{ article.nm_id }}" id="art-{{ article.nm_id }}">
+                        <label class="form-check-label" for="art-{{ article.nm_id }}">
+                            {{ article.short_name }}
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- График 2: продажи по выбранным артикулам -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0"><i class="bi bi-activity"></i> Заказы по артикулам (штуки)</h5>
+            <small class="text-muted">Отмены вычтены. Показаны только отмеченные артикулы.</small>
+        </div>
+        <div class="card-body">
+            <canvas id="articlesChart" height="100"></canvas>
+            <div id="emptyHint" class="text-center text-muted py-3" style="display: none;">
+                <i class="bi bi-info-circle"></i>
+                Отметьте артикулы выше, чтобы увидеть линии.
+            </div>
+        </div>
+    </div>
+
+    {{ date_labels|json_script:"trend-dates" }}
+    {{ datasets|json_script:"trend-datasets" }}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if has_data %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const dateLabels = JSON.parse(document.getElementById('trend-dates').textContent);
+    const articleDatasets = JSON.parse(document.getElementById('trend-datasets').textContent);
+
+    // ---------- ГРАФИК 1: общие продажи (столбики, ВСЕГДА все артикулы) ----------
+    function computeTotal() {
+        const total = new Array(dateLabels.length).fill(0);
+        articleDatasets.forEach(ds => {
+            const data = ds.data;
+            for (let i = 0; i < data.length; i++) {
+                total[i] += data[i] || 0;
+            }
+        });
+        return total;
+    }
+
+    const totalCtx = document.getElementById('totalChart').getContext('2d');
+    new Chart(totalCtx, {
+        type: 'line',
+        data: {
+            labels: dateLabels,
+            datasets: [{
+                label: 'Заказы, шт.',
+                data: computeTotal(),
+                borderColor: '#667eea',
+                backgroundColor: '#667eea',
+                tension: 0,
+                fill: false,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: { precision: 0 } }
+            }
+        }
+    });
+
+    // ---------- ГРАФИК 2: линии по артикулам (только выбранные) ----------
+    const artCtx = document.getElementById('articlesChart').getContext('2d');
+    const articlesChart = new Chart(artCtx, {
+        type: 'line',
+        data: {
+            labels: dateLabels,
+            datasets: articleDatasets,
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: { beginAtZero: true, ticks: { precision: 0 } }
+            }
+        }
+    });
+
+    // Сначала скрываем все линии
+    articleDatasets.forEach((_, idx) => {
+        articlesChart.setDatasetVisibility(idx, false);
+    });
+    articlesChart.update();
+
+    // ---------- Сопоставление чекбоксов и datasets ----------
+    const labelToIndex = {};
+    articleDatasets.forEach((ds, i) => {
+        labelToIndex[ds.label] = i;
+    });
+
+    const checkboxes = document.querySelectorAll('.article-checkbox');
+    checkboxes.forEach(cb => {
+        const label = cb.nextElementSibling.textContent.trim();
+        cb.dataset.dsIndex = labelToIndex[label];
+    });
+
+    // ---------- Обновление видимости линий ----------
+    const emptyHint = document.getElementById('emptyHint');
+
+    function refreshArticlesChart() {
+        let visibleCount = 0;
+        checkboxes.forEach(cb => {
+            const idx = parseInt(cb.dataset.dsIndex, 10);
+            const visible = cb.checked;
+            if (idx >= 0 && idx < articleDatasets.length) {
+                articlesChart.setDatasetVisibility(idx, visible);
+                if (visible) visibleCount++;
+            }
+        });
+
+        if (visibleCount === 0) {
+            emptyHint.style.display = 'block';
+        } else {
+            emptyHint.style.display = 'none';
+        }
+
+        articlesChart.update();
+    }
+
+    checkboxes.forEach(cb => {
+        cb.addEventListener('change', refreshArticlesChart);
+    });
+
+    // Кнопка «Сбросить все»
+    document.getElementById('resetAllBtn').addEventListener('click', function() {
+        checkboxes.forEach(cb => { cb.checked = false; });
+        refreshArticlesChart();
+    });
+
+    // Первый расчёт — при загрузке (все чекбоксы сняты, линии скрыты)
+    refreshArticlesChart();
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,517 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}ИИ Анализ ВБ{% endblock %}
+
+{% block content %}
+<style>
+    .sticky-thead thead th {
+        position: sticky;
+        top: 0;
+        background-color: #f8f9fa;
+        z-index: 2;
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.05);
+    }
+</style>
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2 class="mb-0"><i class="bi bi-robot"></i> ИИ Анализ Wildberries</h2>
+
+        <div class="d-flex gap-2 flex-wrap">
+            {# Кнопка «Новый анализ» — показываем, только если есть результат #}
+            {% if has_result %}
+            <a href="{% url 'marketplace_ai:wb_new_analysis' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Новый анализ
+            </a>
+            {% endif %}
+
+            {# Кнопка «Тренды»: для заказов — своя страница, для воронки — своя, для остальных — продажи #}
+            {% if data_type == "orders" %}
+            <a href="{% url 'marketplace_ai:wb_orders_trends' %}" class="btn btn-outline-primary">
+                <i class="bi bi-graph-up"></i> Тренды заказов
+            </a>
+            {% elif data_type == "funnel" %}
+            <a href="{% url 'marketplace_ai:wb_funnel_trends' %}" class="btn btn-outline-primary">
+                <i class="bi bi-graph-up"></i> Тренды воронки
+            </a>
+            {% else %}
+            <a href="{% url 'marketplace_ai:wb_trends' %}" class="btn btn-outline-primary">
+                <i class="bi bi-graph-up"></i> Тренды
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if not has_result %}
+    <!-- Форма параметров анализа -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0"><i class="bi bi-sliders"></i> Параметры анализа</h5>
+        </div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        {{ form.report_date.label_tag }}
+                        {{ form.report_date }}
+                    </div>
+                    <div class="col-md-4">
+                        {{ form.data_type.label_tag }}
+                        {{ form.data_type }}
+                    </div>
+                    <div class="col-md-4">{{ form.nm_id.label_tag }}{{ form.nm_id }}</div>
+                </div>
+                <div class="form-check mt-3">
+                    {{ form.with_analysis }}
+                    <label class="form-check-label" for="{{ form.with_analysis.id_for_label }}">
+                        {{ form.with_analysis.label }}
+                    </label>
+                    <div class="form-text">{{ form.with_analysis.help_text }}</div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">
+                    <i class="bi bi-play-fill"></i> Пуск
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if has_result %}
+    {% if data_type == "sales" %}
+    <!-- Карточки метрик (только для продаж) -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Выручка</div>
+                    <div class="fs-3 fw-bold text-success">{{ total_revenue }} ₽</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Возвраты</div>
+                    <div class="fs-3 fw-bold text-danger">{{ total_returns }} ₽</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Чистые продажи</div>
+                    <div class="fs-3 fw-bold text-primary">{{ net_sales_count }} шт.</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Доля возвратов</div>
+                    <div class="fs-3 fw-bold text-warning">{{ return_rate }}%</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if data_type == "orders" %}
+    <!-- Карточки метрик для заказов -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Всего заказов</div>
+                    <div class="fs-3 fw-bold text-primary">{{ total_orders }} шт.</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Без отмен</div>
+                    <div class="fs-3 fw-bold text-success">{{ orders_count }} шт.</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Отмен</div>
+                    <div class="fs-3 fw-bold text-danger">{{ canceled_count }} шт.</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Доля отмен</div>
+                    <div class="fs-3 fw-bold text-warning">{{ cancel_rate }}%</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+        {% if data_type == "funnel" %}
+    <!-- Карточки метрик для воронки -->
+    <div class="row mb-4">
+        <div class="col-md-4 col-lg-2">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Переходы</div>
+                    <div class="fs-4 fw-bold text-primary">{{ total_open }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-lg-2">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Заказы</div>
+                    <div class="fs-4 fw-bold text-success">{{ total_orders }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-lg-2">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Выкупы</div>
+                    <div class="fs-4 fw-bold text-info">{{ total_buyout }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-lg-2">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Сумма заказов</div>
+                    <div class="fs-4 fw-bold text-success">{{ total_order_sum }} ₽</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-lg-2">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Конверсия в заказ</div>
+                    <div class="fs-4 fw-bold text-primary">{{ conversion_to_order }}%</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-lg-2">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Средний чек</div>
+                    <div class="fs-4 fw-bold text-warning">{{ avg_order_price }} ₽</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Таблица данных -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0"><i class="bi bi-table"></i>
+                {% if data_type == "sales" or data_type == "orders" or data_type == "funnel" %}
+                    Данные по артикулам
+                {% else %}
+                    Данные
+                {% endif %}
+            </h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive" style="max-height: 70vh; overflow-y: auto;">
+                {% if data_type == "sales" %}
+                {# Для продаж показываем агрегат — то же, что уходит в ИИ #}
+                <table class="table table-hover mb-0 sticky-thead">
+                    <thead class="table-light">
+                        <tr>
+                            <th>nm_id</th>
+                            <th>Артикул</th>
+                            <th class="text-end">Выручка, ₽</th>
+                            <th class="text-end">Возвраты, ₽</th>
+                            <th class="text-end">Продаж, шт.</th>
+                            <th class="text-end">Возвратов, шт.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in aggregated %}
+                        <tr>
+                            <td><code>{{ row.nm_id }}</code></td>
+                            <td>{{ row.supplier_article }}</td>
+                            <td class="text-end text-success">{{ row.revenue|floatformat:2 }}</td>
+                            <td class="text-end text-danger">{{ row.returns|floatformat:2 }}</td>
+                            <td class="text-end">{{ row.sales_count }}</td>
+                            <td class="text-end">{{ row.returns_count }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">Данных нет</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                {% elif data_type == "orders" %}
+                {# Для заказов — агрегат по артикулам #}
+                <table class="table table-hover mb-0 sticky-thead">
+                    <thead class="table-light">
+                        <tr>
+                            <th>nm_id</th>
+                            <th>Артикул</th>
+                            <th class="text-end">Заказов, шт.</th>
+                            <th class="text-end">Отмен, шт.</th>
+                            <th class="text-end">Сумма, ₽</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in aggregated %}
+                        <tr>
+                            <td><code>{{ row.nm_id }}</code></td>
+                            <td>{{ row.supplier_article }}</td>
+                            <td class="text-end">{{ row.orders_count }}</td>
+                            <td class="text-end text-danger">{{ row.canceled_count }}</td>
+                            <td class="text-end text-success">{{ row.total_price|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">Данных нет</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                {% elif data_type == "funnel" %}
+                {# Для воронки — агрегат по артикулам #}
+                <table class="table table-hover mb-0 sticky-thead">
+                    <thead class="table-light">
+                        <tr>
+                            <th>nm_id</th>
+                            <th>Артикул</th>
+                            <th class="text-end">Переходы<br><small class="text-muted fw-normal">openCount</small></th>
+                            <th class="text-end">В корзину<br><small class="text-muted fw-normal">cartCount</small></th>
+                            <th class="text-end">Заказы<br><small class="text-muted fw-normal">orderCount</small></th>
+                            <th class="text-end">Сумма заказов<br><small class="text-muted fw-normal">orderSum</small></th>
+                            <th class="text-end">Выкупы<br><small class="text-muted fw-normal">buyoutCount</small></th>
+                            <th class="text-end">Сумма выкупов<br><small class="text-muted fw-normal">buyoutSum</small></th>
+                            <th class="text-end">Отмены<br><small class="text-muted fw-normal">cancelCount</small></th>
+                            <th class="text-end">Сумма отмен<br><small class="text-muted fw-normal">cancelSum</small></th>
+                            <th class="text-end">Отложенные<br><small class="text-muted fw-normal">addToWishlist</small></th>
+                            <th class="text-end">Ср. цена<br><small class="text-muted fw-normal">avgPrice</small></th>
+                            <th class="text-end">Доля в выручке, %<br><small class="text-muted fw-normal">shareOrderPercent</small></th>
+                            <th class="text-end">Остатки WB<br><small class="text-muted fw-normal">stocks.wb</small></th>
+                            <th class="text-end">Остатки MP<br><small class="text-muted fw-normal">stocks.mp</small></th>
+                            <th class="text-end">Сумма остатков<br><small class="text-muted fw-normal">stocks.balanceSum</small></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in aggregated %}
+                        <tr>
+                            <td><code>{{ row.nm_id }}</code></td>
+                            <td>{{ row.supplier_article }}</td>
+                            <td class="text-end">{{ row.open_count }}</td>
+                            <td class="text-end">{{ row.cart_count }}</td>
+                            <td class="text-end">{{ row.order_count }}</td>
+                            <td class="text-end text-success">{{ row.order_sum|floatformat:2 }}</td>
+                            <td class="text-end">{{ row.buyout_count }}</td>
+                            <td class="text-end text-success">{{ row.buyout_sum|floatformat:2 }}</td>
+                            <td class="text-end text-danger">{{ row.cancel_count }}</td>
+                            <td class="text-end text-danger">{{ row.cancel_sum|floatformat:2 }}</td>
+                            <td class="text-end">{{ row.add_to_wishlist }}</td>
+                            <td class="text-end">{{ row.avg_price|floatformat:2 }}</td>
+                            <td class="text-end">{{ row.share_order_percent|floatformat:1 }}%</td>
+                            <td class="text-end">{{ row.stocks_wb }}</td>
+                            <td class="text-end">{{ row.stocks_mp }}</td>
+                            <td class="text-end">{{ row.stocks_balance_sum|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="16" class="text-center text-muted py-4">Данных нет</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                {% else %}
+                {# Для stocks/incomes — старая сырая таблица #}
+                <table class="table table-hover mb-0 sticky-thead">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID продажи</th>
+                            <th>Артикул</th>
+                            <th>К выплате</th>
+                            <th>Дата</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in sales %}
+                        <tr>
+                            <td><code>{{ sale.saleID }}</code></td>
+                            <td>{{ sale.supplierArticle }}</td>
+                            <td class="{% if sale.forPay < 0 %}text-danger{% else %}text-success{% endif %}">
+                                {{ sale.forPay }} ₽
+                            </td>
+                            <td>{{ sale.date }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">Данных нет</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Анализ от ИИ -->
+    {% if with_analysis and analysis_text %}
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0"><i class="bi bi-stars"></i> Рекомендации ИИ</h5>
+        </div>
+        <div class="card-body">
+            <div style="white-space: pre-wrap; line-height: 1.7;">{{ analysis_text }}</div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- График по артикулам -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0"><i class="bi bi-bar-chart"></i>
+                {% if data_type == "sales" %}
+                    График выручки по артикулам
+                {% elif data_type == "orders" %}
+                    График количества заказов по артикулам
+                {% elif data_type == "stocks" %}
+                    График остатков по артикулам
+                {% elif data_type == "incomes" %}
+                    График поставок по артикулам
+                {% elif data_type == "funnel" %}
+                    График воронки по артикулам
+                {% else %}
+                    График по артикулам
+                {% endif %}
+            </h5>
+        </div>
+        <div class="card-body">
+            <canvas id="revenueChart" height="100"></canvas>
+        </div>
+    </div>
+
+    <!-- Кнопки внизу -->
+    <div class="d-flex gap-2">
+        <a href="{% url 'marketplace_ai:wb_new_analysis' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Новый анализ
+        </a>
+        {% if data_type == "orders" %}
+        <a href="{% url 'marketplace_ai:wb_orders_trends' %}" class="btn btn-outline-primary">
+            <i class="bi bi-graph-up"></i> Тренды заказов
+        </a>
+        {% else %}
+        <a href="{% url 'marketplace_ai:wb_trends' %}" class="btn btn-outline-primary">
+            <i class="bi bi-graph-up"></i> Тренды
+        </a>
+        {% endif %}
+    </div>
+
+    {# Для продаж и заказов в график идёт агрегат, для остальных — сырые данные #}
+    {% if data_type == "sales" or data_type == "orders" or data_type == "funnel" %}
+        {{ aggregated|json_script:"chart-data" }}
+    {% else %}
+        {{ sales|json_script:"chart-data" }}
+    {% endif %}
+
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const canvas = document.getElementById('revenueChart');
+    if (!canvas) return;
+
+    const chartDataEl = document.getElementById('chart-data');
+    if (!chartDataEl) return;
+
+    const chartData = JSON.parse(chartDataEl.textContent);
+    const dataType = "{{ data_type|default:'' }}";
+
+    const grouped = {};
+    let chartLabel = '';
+
+    if (dataType === 'sales') {
+        // График по агрегированным данным: выручка по артикулам
+        chartData.forEach(item => {
+            const article = item.supplier_article || 'Неизвестно';
+            grouped[article] = (grouped[article] || 0) + (item.revenue || 0);
+        });
+        chartLabel = 'Выручка, ₽';
+
+    } else if (dataType === 'orders') {
+        // Количество заказов по артикулам (из агрегата)
+        chartData.forEach(item => {
+            const article = item.supplier_article || 'Неизвестно';
+            const cnt = item.orders_count || 0;
+            grouped[article] = (grouped[article] || 0) + cnt;
+        });
+        chartLabel = 'Заказы, шт.';
+
+    } else if (dataType === 'stocks') {
+        // Остатки по артикулам
+        chartData.forEach(item => {
+            const article = item.supplierArticle || 'Неизвестно';
+            const qty = item.quantity || item.amount || item.stockCount || 1;
+            grouped[article] = (grouped[article] || 0) + qty;
+        });
+        chartLabel = 'Остатки, шт.';
+
+    } else if (dataType === 'incomes') {
+        // Количество поставок по артикулам
+        chartData.forEach(item => {
+            const article = item.supplierArticle || 'Неизвестно';
+            grouped[article] = (grouped[article] || 0) + 1;
+        });
+        chartLabel = 'Поставки, шт.';
+
+    } else if (dataType === 'funnel') {
+        // Количество заказов по артикулам (из агрегата воронки)
+        chartData.forEach(item => {
+            const article = item.supplier_article || 'Неизвестно';
+            const cnt = item.order_count || 0;
+            grouped[article] = (grouped[article] || 0) + cnt;
+        });
+        chartLabel = 'Заказы, шт.';;
+
+    } else {
+        chartData.forEach(item => {
+            const article = item.supplierArticle || 'Неизвестно';
+            grouped[article] = (grouped[article] || 0) + 1;
+        });
+        chartLabel = 'Количество';
+    }
+
+    const labels = Object.keys(grouped);
+    const values = Object.values(grouped);
+
+    if (labels.length === 0) {
+        canvas.parentElement.innerHTML = '<p class="text-muted text-center py-4">Нет данных для построения графика</p>';
+        return;
+    }
+
+    const ctx = canvas.getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: chartLabel,
+                data: values,
+                backgroundColor: 'rgba(102, 126, 234, 0.7)',
+                borderRadius: 6,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+});
+</script>
+{% endblock %}

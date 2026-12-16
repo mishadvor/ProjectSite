@@ -9,10 +9,10 @@ https://docs.djangoproject.com/en/5.2/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
+
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -51,7 +51,8 @@ INSTALLED_APPS = [
     "django_extensions",
     "access_codes",
     "aichat",
-    'photogen',
+    "photogen",
+    "marketplace_ai",
 ]
 
 MIDDLEWARE = [
@@ -63,7 +64,11 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "access_codes.middleware.TwoFactorMiddleware",
+    # "marketplace_ai.middleware.RatelimitMiddleware",
+    "django_ratelimit.middleware.RatelimitMiddleware",
 ]
+
+RATELIMIT_VIEW = "marketplace_ai.views.ratelimited_error"
 
 TWO_FACTOR_AUTH = {
     "SESSION_KEY": "2fa_verified",
@@ -149,9 +154,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
-MEDIA_URL = "/media/"   
+MEDIA_URL = "/media/"
 # Явно загружаем .env из папки с manage.py
-load_dotenv(os.path.join(BASE_DIR, '.env'))   
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 CKEDITOR_UPLOAD_PATH = "uploads/"
 CKEDITOR_CONFIGS = {
@@ -168,4 +173,3 @@ CKEDITOR_CONFIGS = {
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/"  # или '/success/'
 AITUNNEL_API_KEY = os.getenv("AITUNNEL_API_KEY")
-

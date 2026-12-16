@@ -19,6 +19,9 @@ class ImageAsset(models.Model):
         ("shoes", "Обувь"),
         ("master", "Мастер модель"),
         ("location", "Локация"),
+        ("location_model", "Модель в локации"),
+        ("man", "Мужчина"),
+        ("pose_ref", "Референс позы"),
     ]
     MAX_SIZE = (1500, 1500)
 
@@ -47,10 +50,14 @@ class ImageAsset(models.Model):
                 if img.width > self.MAX_SIZE[0] or img.height > self.MAX_SIZE[1]:
                     img.thumbnail(self.MAX_SIZE, PilImage.LANCZOS)
                     output = BytesIO()
-                    fmt = img.format if img.format in ("JPEG", "PNG", "WEBP") else "JPEG"
+                    fmt = (
+                        img.format if img.format in ("JPEG", "PNG", "WEBP") else "JPEG"
+                    )
                     img.save(output, format=fmt, quality=88, optimize=True)
                     output.seek(0)
-                    self.image.save(self.image.name, ContentFile(output.read()), save=False)
+                    self.image.save(
+                        self.image.name, ContentFile(output.read()), save=False
+                    )
             except Exception:
                 pass
         super().save(*args, **kwargs)
@@ -60,8 +67,10 @@ class GenerationTask(models.Model):
     """Одна задача генерации."""
 
     MODE_CHOICES = [
-        ("outfit", "Сборка образа (Flux 3)"),
-        ("pose", "Мастер-модель + локация (Muse)"),
+        ("outfit", "Сборка образа"),
+        ("poses", "Генерация поз"),
+        ("pose", "Мастер-модель + локация"),
+        ("person", "Модель в локации + человек"),
     ]
 
     STATUS_CHOICES = [
@@ -94,7 +103,10 @@ class GenerationTask(models.Model):
     finished_at = models.DateTimeField("Завершено", null=True, blank=True)
 
     assets = models.ManyToManyField(
-        ImageAsset, blank=True, related_name="tasks", verbose_name="Использованные референсы"
+        ImageAsset,
+        blank=True,
+        related_name="tasks",
+        verbose_name="Использованные референсы",
     )
 
     class Meta:
@@ -108,6 +120,7 @@ class GenerationTask(models.Model):
 
 class GenerationResult(models.Model):
     """Одно сгенерированное изображение внутри задачи."""
+
     task = models.ForeignKey(
         GenerationTask,
         on_delete=models.CASCADE,
@@ -139,10 +152,12 @@ class PromptPreset(models.Model):
     """Редактируемый промт: текст позы, обёртка Muse, промт Flux и т.п."""
 
     KIND_CHOICES = [
-        ("outfit", "Сборка образа (Flux 3)"),
-        ("pose_wrapper", "Обёртка промта Muse"),
-        ("pose", "Поза (Muse)"),
-        ("location", "Локация (Muse)"),
+        ("outfit", "Сборка образа"),
+        ("poses", "Поза для генерации поз"),
+        ("pose_wrapper", "Обёртка промта"),
+        ("pose", "Поза"),
+        ("location", "Локация"),
+        ("person_wrapper", "Обёртка: модель + человек"),
     ]
 
     kind = models.CharField("Тип", max_length=20, choices=KIND_CHOICES)
@@ -151,6 +166,13 @@ class PromptPreset(models.Model):
     template = models.TextField(
         "Текст промта",
         help_text="Для kind=pose_wrapper доступен плейсхолдер {pose}",
+    )
+    location_tag = models.CharField(
+        "Тег локации",
+        max_length=50,
+        blank=True,
+        null=True,
+        help_text="Для поз: к какой локации относится (например, airport, cafe, studio). Оставьте пустым для универсальных поз.",
     )
     order = models.PositiveSmallIntegerField("Порядок", default=0)
     is_active = models.BooleanField("Активен", default=True)
@@ -171,4 +193,3 @@ class PromptPreset(models.Model):
 @receiver([post_save, post_delete], sender=PromptPreset)
 def _clear_prompt_cache(sender, instance, **kwargs):
     cache.delete(f"photogen_prompt_{instance.kind}_{instance.code}")
-    cache.delete(f"photogen_prompt_{instance.kind}_")

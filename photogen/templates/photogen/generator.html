@@ -20,7 +20,7 @@
         font-weight: 600;
         color: #fff;
         background: #6c757d;
-        list-style: none;                 /* убираем дефолтный треугольник */
+        list-style: none;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -28,15 +28,15 @@
         user-select: none;
     }
     details.refs-toggle > summary::-webkit-details-marker {
-        display: none;                    /* Safari/Chrome */
+        display: none;
     }
     details.refs-toggle > summary::after {
-        content: "▾";                     /* наш треугольник */
+        content: "▾";
         font-size: 16px;
         transition: transform 0.15s;
     }
     details.refs-toggle[open] > summary::after {
-        transform: rotate(180deg);        /* при раскрытии — вверх */
+        transform: rotate(180deg);
     }
     details.refs-toggle > summary:hover {
         background: #5a6268;
@@ -90,28 +90,57 @@
     {% endfor %}
 </ul>
 
-<!-- Выбор режима -->
-<form method="post" id="gen-form">
-    {% csrf_token %}
+<!-- Выбор режима (Кнопки-переключатели) -->
+<div style="margin:16px 0; display:flex; flex-wrap:wrap; gap:6px;">
+    <button type="button" onclick="setMode('outfit')" id="tab-outfit"
+            style="padding:8px 16px;background:#007bff;color:#fff;border:none;cursor:pointer;border-radius:4px;">
+        Сборка образа
+    </button>
+    <button type="button" onclick="setMode('poses')" id="tab-poses"
+            style="padding:8px 16px;background:#eee;border:none;cursor:pointer;border-radius:4px;">
+        Генерация поз
+    </button>
+    <button type="button" onclick="setMode('pose')" id="tab-pose"
+            style="padding:8px 16px;background:#eee;border:none;cursor:pointer;border-radius:4px;">
+        Мастер-модель + локация
+    </button>
+    <button type="button" onclick="setMode('person')" id="tab-person"
+            style="padding:8px 16px;background:#eee;border:none;cursor:pointer;border-radius:4px;">
+        Модель в локации + человек
+    </button>
+</div>
 
-    <div style="margin:16px 0;">
-        <button type="button" onclick="setMode('outfit')" id="tab-outfit"
-                style="padding:8px 16px;background:#007bff;color:#fff;border:none;cursor:pointer;">
-            Сборка образа (Flux 3)
-        </button>
-        <button type="button" onclick="setMode('pose')" id="tab-pose"
-                style="padding:8px 16px;background:#eee;border:none;cursor:pointer;">
-            Мастер-модель + локация (Muse)
-        </button>
+<!-- ================= ФОРМА 1: СБОРКА ОБРАЗА ================= -->
+<form method="post" id="form-outfit" style="display:block;">
+    {% csrf_token %}
+    <input type="hidden" name="mode" value="outfit">
+
+    <div id="model-outfit-block" style="margin:16px 0;padding:12px;border:1px solid #ccc;background:#f9f9f9;">
+        <h3>Выберите модель для сборки образа:</h3>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_outfit" value="muse-image" checked>
+            <b>Muse Image</b> (быстрая, дешёвая, ~1.8 ₽)
+            <small style="color:#888;">· промт «muse»</small>
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_outfit" value="flux-3-image">
+            <b>Flux 3 Image</b> (~8.7 ₽)
+            <small style="color:#888;">· промт «flux»</small>
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_outfit" value="gemini-3.1-flash-image">
+            <b>Gemini 3.1 Flash</b> (высокое качество, ~18 ₽)
+            <small style="color:#888;">· промт «gemini»</small>
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_outfit" value="gpt-image-2">
+            <b>GPT Image 2</b> (максимальное следование промпту, ~22 ₽)
+            <small style="color:#888;">· промт «gpt»</small>
+        </label>
     </div>
 
-    <input type="hidden" name="mode" id="mode-input" value="outfit">
-
-    <!-- Выбор референсов для Flux -->
-    <details id="refs-outfit-block" class="refs-toggle">
-        <summary>
-            🎯 Выбрать конкретные референсы (если не отмечать — случайные)
-        </summary>
+    <details id="refs-outfit-block" class="refs-toggle" open>
+        <summary>🎯 Выбрать конкретные референсы (если не отмечать — случайные)</summary>
         <div class="refs-body" style="max-height:520px;overflow-y:auto;">
             {% for cat_key, cat_label, assets in refs_outfit %}
                 <div style="margin-bottom:12px;">
@@ -135,115 +164,358 @@
         </div>
     </details>
 
-    <!-- Выбор референсов для Muse -->
-    <details id="refs-pose-block" class="refs-toggle" style="display:none;">
-        <summary>
-            🎯 Выбрать конкретные референсы (если не отмечать — случайные)
-        </summary>
+    <button type="submit" style="padding:12px 24px;background:#28a745;color:#fff;border:none;cursor:pointer;font-size:16px;border-radius:4px;margin-top:20px;">
+        🎨 Сгенерировать (Сборка)
+    </button>
+</form>
+
+<!-- ================= ФОРМА 2: ГЕНЕРАЦИЯ ПОЗ ================= -->
+<form method="post" id="form-poses" style="display:none;">
+    {% csrf_token %}
+    <input type="hidden" name="mode" value="poses">
+
+    <div id="model-poses-block" style="margin:16px 0;padding:12px;border:1px solid #ccc;background:#f9f9f9;">
+        <h3>Выберите модель для генерации поз:</h3>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_poses" value="muse-image" checked>
+            <b>Muse Image</b> (быстрая, ~1.8 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_poses" value="flux-3-image">
+            <b>Flux 3 Image</b> (~8.64 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_poses" value="gemini-3.1-flash-image">
+            <b>Gemini 3.1 Flash</b> (~12.31 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_poses" value="gpt-image-2">
+            <b>GPT Image 2</b> (~5.18 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_poses" value="qwen-image-2.1-turbo">
+            <b>Qwen 2.1 Turbo</b> (~3.31 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_poses" value="qwen-image-2.1-pro">
+            <b>Qwen 2.1 Pro</b> (~8.28 ₽)
+        </label>
+    </div>
+
+    <!-- Фото модели (master + location_model) -->
+    <details id="refs-poses-block" class="refs-toggle" open>
+        <summary>🎯 Выберите фото модели (мастер или модель в локации)</summary>
         <div class="refs-body" style="max-height:520px;overflow-y:auto;">
             {% for cat_key, cat_label, assets in refs_pose %}
-                <div style="margin-bottom:16px;">
-                    <b>{{ cat_label }}</b>
-                    {% if assets %}
-                        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;">
-                            {% for a in assets %}
-                                <label style="cursor:pointer;text-align:center;">
-                                    <input type="checkbox" name="{{ cat_key }}_ids" value="{{ a.id }}">
-                                    <br>
-                                    <img src="{{ a.image.url }}" alt="{{ cat_label }}"
-                                         style="width:160px;height:200px;object-fit:contain;
-                                                border-radius:6px;border:1px solid #ddd;background:#f5f5f5;">
-                                    <div style="font-size:11px;color:#666;">#{{ a.id }}</div>
-                                </label>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <div style="color:#999;font-size:13px;">Нет фото — загрузите в библиотеку.</div>
-                    {% endif %}
-                </div>
+                {% if cat_key == "master" or cat_key == "location_model" %}
+                    <div style="margin-bottom:16px;">
+                        <b>{{ cat_label }}</b>
+                        {% if assets %}
+                            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;">
+                                {% for a in assets %}
+                                    <label style="cursor:pointer;text-align:center;">
+                                        <input type="checkbox" name="poses_master_ids" value="{{ a.id }}">
+                                        <br>
+                                        <img src="{{ a.image.url }}" alt="{{ cat_label }}"
+                                             style="width:160px;height:200px;object-fit:contain;
+                                                    border-radius:6px;border:1px solid #ddd;background:#f5f5f5;">
+                                        <div style="font-size:11px;color:#666;">#{{ a.id }}</div>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div style="color:#999;font-size:13px;">Нет фото — загрузите в библиотеку.</div>
+                        {% endif %}
+                    </div>
+                {% endif %}
             {% endfor %}
         </div>
     </details>
 
-    <div id="size-block" style="margin:16px 0;">
-        <label>Разрешение:
-            <select name="size" id="size-select"></select>
-        </label>
-        <span id="size-hint" style="color:#666;font-size:13px;"></span>
-    </div>
-
-        <!-- Позы (из PromptPreset, kind=pose) -->
-        <div id="poses-block" style="display:none;margin:16px 0;padding:12px;border:1px solid #ccc;">
-            <h3>Позы (выберите одну или несколько)</h3>
-            {% for p in poses %}
-                <label>
-                    <input type="checkbox" name="poses" value="{{ p.code }}"> {{ p.title }}
-                </label><br>
-            {% empty %}
-                <p style="color:#999;">
-                    Промты поз не заведены. Добавьте их в разделе «Промты».
-                </p>
+    <!-- Референсы поз (только pose_ref) -->
+    <details id="refs-pose-ref-block" class="refs-toggle" open>
+        <summary>🎯 Выберите референсы поз (картинки)</summary>
+        <div class="refs-body" style="max-height:520px;overflow-y:auto;">
+            {% for cat_key, cat_label, assets in refs_pose %}
+                {% if cat_key == "pose_ref" %}
+                    <div style="margin-bottom:16px;">
+                        <b>{{ cat_label }}</b>
+                        {% if assets %}
+                            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;">
+                                {% for a in assets %}
+                                    <label style="cursor:pointer;text-align:center;">
+                                        <input type="checkbox" name="poses_pose_ref_ids" value="{{ a.id }}">
+                                        <br>
+                                        <img src="{{ a.image.url }}" alt="{{ cat_label }}"
+                                             style="width:160px;height:200px;object-fit:contain;
+                                                    border-radius:6px;border:1px solid #ddd;background:#f5f5f5;">
+                                        <div style="font-size:11px;color:#666;">#{{ a.id }}</div>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div style="color:#999;font-size:13px;">Нет референсов поз — загрузите в библиотеку (категория «Референс позы»).</div>
+                        {% endif %}
+                    </div>
+                {% endif %}
             {% endfor %}
         </div>
+    </details>
 
-    <p style="color:#666;">
-        Если не выбрать деталь, то референсы будут выбраны <b>случайно</b> из вашей библиотеки.
-    </p>
+    <button type="submit" style="padding:12px 24px;background:#28a745;color:#fff;border:none;cursor:pointer;font-size:16px;border-radius:4px;margin-top:20px;">
+        🎨 Сгенерировать позы
+    </button>
+</form>
 
-    <button type="submit"
-            style="padding:12px 24px;background:#28a745;color:#fff;border:none;
-                   cursor:pointer;font-size:16px;border-radius:4px;">
-        🎨 Сгенерировать
+<!-- ================= ФОРМА 3: МАСТЕР-МОДЕЛЬ + ЛОКАЦИЯ ================= -->
+<form method="post" id="form-pose" style="display:none;">
+    {% csrf_token %}
+    <input type="hidden" name="mode" value="pose">
+
+    <div id="model-choice-block" style="margin:16px 0;padding:12px;border:1px solid #ccc;background:#f9f9f9;">
+        <h3>Выберите модель для генерации:</h3>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_pose" value="muse-image" checked>
+            <b>Muse Image</b> (быстрая, 1024x1024, ~1.8 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_pose" value="qwen-image-2.1-turbo">
+            <b>Qwen Image 2.1 Turbo</b> (баланс цены и качества, 2K, ~3.3 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_pose" value="qwen-image-2.1-pro">
+            <b>Qwen Image 2.1 Pro</b> (улучшенное качество, 2K, ~8.3 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_pose" value="gemini-3.1-flash-image">
+            <b>Gemini 3.1 Flash</b> (высокое качество, 2K, ~18 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_pose" value="gpt-image-2">
+            <b>GPT Image 2</b> (максимальное следование промпту, 2K, ~22.1 ₽)
+        </label>
+    </div>
+
+    <!-- Референсы для Мастер-модели -->
+    <details id="refs-pose-block" class="refs-toggle" open>
+        <summary>🎯 Выбрать конкретные референсы (если не отмечать — случайные)</summary>
+        <div class="refs-body" style="max-height:520px;overflow-y:auto;">
+            {% for cat_key, cat_label, assets in refs_pose %}
+                {% if cat_key == "master" or cat_key == "location" %}
+                    <div style="margin-bottom:16px;">
+                        <b>{{ cat_label }}</b>
+                        {% if assets %}
+                            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;">
+                                {% for a in assets %}
+                                    <label style="cursor:pointer;text-align:center;">
+                                        <input type="checkbox" name="{{ cat_key }}_ids" value="{{ a.id }}">
+                                        <br>
+                                        <img src="{{ a.image.url }}" alt="{{ cat_label }}"
+                                             style="width:160px;height:200px;object-fit:contain;
+                                                    border-radius:6px;border:1px solid #ddd;background:#f5f5f5;">
+                                        <div style="font-size:11px;color:#666;">#{{ a.id }}</div>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div style="color:#999;font-size:13px;">Нет фото — загрузите в библиотеку.</div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </details>
+
+    <!-- Шаг 1. Выбор локации -->
+    <div id="location-block" style="margin:16px 0;padding:12px;border:1px solid #ccc; background:#f0f8ff;">
+        <h3>Шаг 1. Выберите локацию</h3>
+        <select id="location-select" name="location_tag" style="padding:8px; font-size:16px; width:100%; max-width:400px; border-radius:4px; border:1px solid #aaa;">
+            <option value="">-- Сначала выберите локацию --</option>
+            {% for loc in available_locations %}
+                <option value="{{ loc }}">{{ loc|capfirst }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Шаг 2. Выбор поз -->
+    <div id="poses-block" style="margin:16px 0;padding:12px;border:1px solid #ccc; display:none;">
+        <h3>Шаг 2. Выберите позы для этой локации</h3>
+        <div id="poses-container">
+            <p style="color:#999;">Пожалуйста, сначала выберите локацию выше.</p>
+        </div>
+    </div>
+  
+    <button type="submit" style="padding:12px 24px;background:#28a745;color:#fff;border:none;cursor:pointer;font-size:16px;border-radius:4px;margin-top:20px;">
+        🎨 Сгенерировать (Мастер-модель)
+    </button>
+</form>
+
+<!-- ================= ФОРМА 4: МОДЕЛЬ В ЛОКАЦИИ + ЧЕЛОВЕК ================= -->
+<form method="post" id="form-person" style="display:none;">
+    {% csrf_token %}
+    <input type="hidden" name="mode" value="person">
+
+    <div id="model-person-block" style="margin:16px 0;padding:12px;border:1px solid #ccc;background:#f9f9f9;">
+        <h3>Выберите модель:</h3>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_person" value="muse-image" checked>
+            <b>Muse Image</b> (быстрая, ~1.8 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_person" value="flux-3-image">
+            <b>Flux 3 Image</b> (~3.69 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_person" value="gemini-3.1-flash-image">
+            <b>Gemini 3.1 Flash</b> (~18 ₽)
+        </label>
+        <label style="display:block; margin-bottom: 8px;">
+            <input type="radio" name="model_choice_person" value="gpt-image-2">
+            <b>GPT Image 2</b> (~22 ₽)
+        </label>
+    </div>
+
+    <!-- Фото женщины в локации (только location_model) -->
+    <details id="refs-person-woman-block" class="refs-toggle" open>
+        <summary>🎯 Выберите фото женщины в локации</summary>
+        <div class="refs-body" style="max-height:520px;overflow-y:auto;">
+            {% for cat_key, cat_label, assets in refs_pose %}
+                {% if cat_key == "location_model" %}
+                    <div style="margin-bottom:16px;">
+                        <b>{{ cat_label }}</b>
+                        {% if assets %}
+                            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;">
+                                {% for a in assets %}
+                                    <label style="cursor:pointer;text-align:center;">
+                                        <input type="checkbox" name="person_location_model_ids" value="{{ a.id }}">
+                                        <br>
+                                        <img src="{{ a.image.url }}" alt="{{ cat_label }}"
+                                             style="width:160px;height:200px;object-fit:contain;
+                                                    border-radius:6px;border:1px solid #ddd;background:#f5f5f5;">
+                                        <div style="font-size:11px;color:#666;">#{{ a.id }}</div>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div style="color:#999;font-size:13px;">Нет фото — загрузите в библиотеку (категория «Модель в локации»).</div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </details>
+
+    <!-- Фото второго человека (только man) -->
+    <details id="refs-person-man-block" class="refs-toggle" open>
+        <summary>🎯 Выберите фото второго человека</summary>
+        <div class="refs-body" style="max-height:520px;overflow-y:auto;">
+            {% for cat_key, cat_label, assets in refs_pose %}
+                {% if cat_key == "man" %}
+                    <div style="margin-bottom:16px;">
+                        <b>{{ cat_label }}</b>
+                        {% if assets %}
+                            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;">
+                                {% for a in assets %}
+                                    <label style="cursor:pointer;text-align:center;">
+                                        <input type="checkbox" name="person_man_ids" value="{{ a.id }}">
+                                        <br>
+                                        <img src="{{ a.image.url }}" alt="{{ cat_label }}"
+                                             style="width:160px;height:200px;object-fit:contain;
+                                                    border-radius:6px;border:1px solid #ddd;background:#f5f5f5;">
+                                        <div style="font-size:11px;color:#666;">#{{ a.id }}</div>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div style="color:#999;font-size:13px;">Нет фото — загрузите в библиотеку (категория «Мужчина»).</div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </details>
+
+    <button type="submit" style="padding:12px 24px;background:#28a745;color:#fff;border:none;cursor:pointer;font-size:16px;border-radius:4px;margin-top:20px;">
+        🎨 Сгенерировать (Модель в локации + человек)
     </button>
 </form>
 
 <script>
-const SIZES = {
-    outfit: [
-        {v: "1K", t: "1K", selected: true},
-        {v: "2K", t: "2K"},
-        {v: "4K", t: "4K"},
-    ],
-    pose: [
-        {v: "1024x1024", t: "1024×1024", selected: true},
-    ],
-};
-
 function setMode(mode) {
-    document.getElementById('mode-input').value = mode;
-    const tabOutfit = document.getElementById('tab-outfit');
-    const tabPose = document.getElementById('tab-pose');
-    const posesBlock = document.getElementById('poses-block');
-    const sizeSelect = document.getElementById('size-select');
+    const tabs = {
+        outfit: document.getElementById('tab-outfit'),
+        poses:  document.getElementById('tab-poses'),
+        pose:   document.getElementById('tab-pose'),
+        person: document.getElementById('tab-person'),
+    };
+    const forms = {
+        outfit: document.getElementById('form-outfit'),
+        poses:  document.getElementById('form-poses'),
+        pose:   document.getElementById('form-pose'),
+        person: document.getElementById('form-person'),
+    };
 
-    // подсветка вкладок
-    const isOutfit = mode === 'outfit';
-    tabOutfit.style.background = isOutfit ? '#007bff' : '#eee';
-    tabOutfit.style.color = isOutfit ? '#fff' : '#000';
-    tabPose.style.background = isOutfit ? '#eee' : '#007bff';
-    tabPose.style.color = isOutfit ? '#000' : '#fff';
-
-    // показ поз
-    posesBlock.style.display = isOutfit ? 'none' : 'block';
-
-    // показ нужного блока с референсами
-    const refsOutfit = document.getElementById('refs-outfit-block');
-    const refsPose = document.getElementById('refs-pose-block');
-    if (refsOutfit) refsOutfit.style.display = isOutfit ? 'block' : 'none';
-    if (refsPose) refsPose.style.display = isOutfit ? 'none' : 'block';
-
-    // обновление размеров
-    sizeSelect.innerHTML = '';
-    SIZES[mode].forEach(s => {
-        const opt = document.createElement('option');
-        opt.value = s.v;
-        opt.textContent = s.t;
-        if (s.selected) opt.selected = true;
-        sizeSelect.appendChild(opt);
+    Object.keys(tabs).forEach((key) => {
+        const active = key === mode;
+        tabs[key].style.background = active ? '#007bff' : '#eee';
+        tabs[key].style.color      = active ? '#fff'    : '#000';
+        forms[key].style.display   = active ? 'block'   : 'none';
     });
 }
 
-// инициализация при загрузке страницы
+// Инициализация при загрузке страницы
 setMode('outfit');
+
+// ============================================================
+// ЛОГИКА ФИЛЬТРАЦИИ ПОЗ ПО ЛОКАЦИЯМ (только для формы "Мастер-модель + локация")
+// ============================================================
+document.addEventListener('DOMContentLoaded', function() {
+    const posesData = {{ poses_by_location|safe }};
+
+    const locationSelect = document.getElementById('location-select');
+    const posesBlock = document.getElementById('poses-block');
+    const posesContainer = document.getElementById('poses-container');
+
+    if (!locationSelect) return;
+
+    locationSelect.addEventListener('change', function() {
+        const selectedLoc = this.value;
+
+        posesContainer.innerHTML = '';
+
+        if (!selectedLoc) {
+            posesBlock.style.display = 'none';
+            posesContainer.innerHTML = '<p style="color:#999;">Пожалуйста, сначала выберите локацию выше.</p>';
+            return;
+        }
+
+        posesBlock.style.display = 'block';
+
+        const posesForLoc = posesData[selectedLoc] || [];
+
+        if (posesForLoc.length === 0) {
+            posesContainer.innerHTML = '<p style="color:#999;">Для этой локации пока нет поз.</p>';
+            return;
+        }
+
+        posesForLoc.forEach(pose => {
+            const label = document.createElement('label');
+            label.style.display = 'block';
+            label.style.marginBottom = '8px';
+            label.style.cursor = 'pointer';
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = 'poses';
+            checkbox.value = pose.code;
+            checkbox.style.marginRight = '8px';
+
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(pose.title));
+
+            posesContainer.appendChild(label);
+        });
+    });
+});
 </script>
 {% endblock %}

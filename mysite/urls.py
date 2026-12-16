@@ -8,7 +8,6 @@ from forms_app.views.success_view import success_page
 from django.contrib.auth.views import LoginView
 from django.urls import path, include
 
-
 urlpatterns = [
     path("admin/", admin.site.urls),
     path(
@@ -25,7 +24,8 @@ urlpatterns = [
     path("", include("home.urls")),
     path("ckeditor/", include("ckeditor_uploader.urls")),
     path("aichat/", include("aichat.urls")),
-    path('photogen/', include('photogen.urls')),
+    path("photogen/", include("photogen.urls")),
+    path("marketplace/", include("marketplace_ai.urls")),
 ]
 
 if settings.DEBUG:
