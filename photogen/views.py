@@ -221,6 +221,49 @@ def task_status(request, task_id):
     # Названия поз (для красивого отображения на клиенте)
     pose_titles = {p.code: p.title for p in PromptPreset.objects.filter(kind="pose")}
 
+    # ▼▼▼ НОВОЕ: прогресс для mode="poses" (по моделям) ▼▼▼
+    master_payload = []
+    total_masters = 0
+    done_masters = 0
+    if task.mode == "poses":
+        master_ids = (task.selected_assets or {}).get("master") or []
+        pose_ref_ids = (task.selected_assets or {}).get("pose_ref") or []
+        total_refs_for_one = len(pose_ref_ids) or 1  # ← сколько референсов на модель
+        total_masters = len(master_ids)
+
+        # сколько результатов уже готово для каждого master_id:
+        # но в GenerationResult.pose лежит ID референса, а не модели!
+        # Поэтому «готово для модели» считаем по order_idx:
+        #   model#1 → results[0 .. N-1]
+        #   model#2 → results[N .. 2N-1]
+        #   ...
+        # done_poses здесь — это ID референсов, но они повторяются по моделям.
+        # Проще: считать общее число готовых результатов и делить на N.
+        total_done = len(done_poses)
+        for i, mid in enumerate(master_ids):
+            asset = ImageAsset.objects.filter(pk=mid).first()
+            title = (
+                f"{asset.get_category_display()} #{asset.pk}"
+                if asset
+                else f"Модель #{mid}"
+            )
+            # сколько результатов готово для этой модели:
+            # results[0 .. total_done-1], границы — i*N .. (i+1)*N
+            got = max(0, min(total_done - i * total_refs_for_one, total_refs_for_one))
+            is_done = got >= total_refs_for_one
+            if is_done:
+                done_masters += 1
+            master_payload.append(
+                {
+                    "code": str(mid),
+                    "title": title,
+                    "done": is_done,
+                    "got": got,
+                    "total": total_refs_for_one,
+                }
+            )
+    # ▲▲▲ КОНЕЦ НОВОГО ▲▲▲
+
     return JsonResponse(
         {
             "status": task.status,
@@ -228,16 +271,20 @@ def task_status(request, task_id):
             "results": results,
             "cost_rub": str(task.cost_rub),
             "mode": task.mode,
-            "total": len(selected_poses),
-            "done": len(done_poses),
+            "total": total_masters if task.mode == "poses" else len(selected_poses),
+            "done": done_masters if task.mode == "poses" else len(done_poses),
             "current_pose": current_pose,
             "current_pose_title": (
                 pose_titles.get(current_pose, "") if current_pose else ""
             ),
-            "poses": [
-                {"code": c, "title": pose_titles.get(c, c), "done": c in done_poses}
-                for c in selected_poses
-            ],
+            "poses": (
+                master_payload
+                if task.mode == "poses"
+                else [
+                    {"code": c, "title": pose_titles.get(c, c), "done": c in done_poses}
+                    for c in selected_poses
+                ]
+            ),
         }
     )
 

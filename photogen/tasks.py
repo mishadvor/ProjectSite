@@ -474,114 +474,133 @@ def generate_person(task: GenerationTask):
 def generate_poses(task: GenerationTask, poses_selected=None):
     """
     Режим «Генерация поз» (по референсам).
-    Берёт ОДНО фото одетой модели + N референсов поз.
-    Для каждого референса генерирует фото, где модель повторяет позу с референса.
-    """
-    master_file, master_asset = _pick_asset("master", task.selected_assets)
-    pose_ref_ids = task.selected_assets.get("pose_ref") or []
+    Берёт НЕСКОЛЬКО фото одетой модели + N референсов поз.
+    Для каждой пары «модель × референс» генерирует отдельное фото:
+    модель повторяет позу с референса.
 
+    Порядок: сначала все референсы для model#1, потом для model#2, и т.д.
+    (Вариант А — внешний цикл по моделям, внутренний по референсам.)
+    """
+    # ▼▼▼ Берём ВСЕ выбранные модели (а не только первую) ▼▼▼
+    master_ids = (task.selected_assets or {}).get("master") or []
+    if not master_ids:
+        raise ValueError("Не выбрано ни одного фото модели")
+
+    master_files = []
+    master_assets = []
+    for mid in master_ids:
+        f, a = _pick_asset("master", {"master": [mid]})
+        master_files.append(f)
+        master_assets.append(a)
+    # ▲▲▲ КОНЕЦ ▲▲▲
+
+    pose_ref_ids = (task.selected_assets or {}).get("pose_ref") or []
     if not pose_ref_ids:
         raise ValueError("Не выбрано ни одного референса позы")
 
     total_cost = 0
     order_idx = 0
-    used_assets = [master_asset]
+    used_assets = list(master_assets)  # все модели — в историю
 
     try:
-        for ref_id in pose_ref_ids:
-            pose_ref_file, pose_ref_asset = _pick_asset(
-                "pose_ref", {"pose_ref": [ref_id]}
-            )
-            used_assets.append(pose_ref_asset)
+        # ▼▼▼ Вариант А: внешний цикл — модели, внутренний — референсы ▼▼▼
+        for master_file, master_asset in zip(master_files, master_assets):
+            for ref_id in pose_ref_ids:
+                pose_ref_file, pose_ref_asset = _pick_asset(
+                    "pose_ref", {"pose_ref": [ref_id]}
+                )
+                used_assets.append(pose_ref_asset)
 
-            # Короткий, однозначный промт: роли изображений + что менять, что нет
-            prompt = (
-                "Image 1: the woman (keep her face, hairstyle, makeup, skin tone, "
-                "body shape, ALL clothing items — exact design, color, material — "
-                "and the background/lighting EXACTLY as they are in Image 1).\n\n"
-                "Image 2: the POSE REFERENCE. Copy ONLY the body position from Image 2: "
-                "arm placement, leg stance, torso angle, head tilt, and overall posture.\n"
-                "Do NOT copy the person, clothing, or background from Image 2.\n\n"
-                "Apply the exact pose from Image 2 to the woman from Image 1. "
-                "She must remain the same person with the same clothing and same background.\n\n"
-                "Output: full-body photorealistic photo, same style and framing as Image 1."
-            )
-
-            master_file.seek(0)
-            pose_ref_file.seek(0)
-            images_to_send = [master_file, pose_ref_file]
-
-            if task.model_name == "flux-3-image":
-                response = client.images.edit(
-                    model="flux-3-image",
-                    image=images_to_send,
-                    prompt=prompt,
-                    extra_body={
-                        "resolution": "1K",
-                        "aspect_ratio": "1:1",
-                        "safety_tolerance": 4,
-                    },
-                )
-                cost_for_one = 3.69
-            elif task.model_name == "gemini-3.1-flash-image":
-                response = client.images.edit(
-                    model="gemini-3.1-flash-image",
-                    image=images_to_send,
-                    prompt=prompt,
-                    size="1024x1024",
-                )
-                cost_for_one = 18.38
-            elif task.model_name == "gpt-image-2":
-                response = client.images.edit(
-                    model="gpt-image-2",
-                    image=images_to_send,
-                    prompt=prompt,
-                    size="1024x1024",
-                )
-                cost_for_one = 22.11
-            elif task.model_name == "muse-image":
-                response = client.images.edit(
-                    model="muse-image",
-                    image=images_to_send,
-                    prompt=prompt,
-                    size="1024x1024",
-                    extra_body={"sequential_image_generation": "disabled"},
-                )
-                cost_for_one = 1.8
-            elif task.model_name == "qwen-image-2.1-turbo":
-                response = client.images.edit(
-                    model="qwen-image-2.1-turbo",
-                    image=images_to_send,
-                    prompt=prompt,
-                    size="1024x1024",
-                )
-                cost_for_one = 3.31
-            elif task.model_name == "qwen-image-2.1-pro":
-                response = client.images.edit(
-                    model="qwen-image-2.1-pro",
-                    image=images_to_send,
-                    prompt=prompt,
-                    size="1024x1024",
-                )
-                cost_for_one = 8.28
-            else:
-                raise ValueError(
-                    f"Неизвестная модель для генерации поз: '{task.model_name}'"
+                # Короткий, однозначный промт: роли изображений + что менять, что нет
+                prompt = (
+                    "Image 1: the woman (keep her face, hairstyle, makeup, skin tone, "
+                    "body shape, ALL clothing items — exact design, color, material — "
+                    "and the background/lighting EXACTLY as they are in Image 1).\n\n"
+                    "Image 2: the POSE REFERENCE. Copy ONLY the body position from Image 2: "
+                    "arm placement, leg stance, torso angle, head tilt, and overall posture.\n"
+                    "Do NOT copy the person, clothing, or background from Image 2.\n\n"
+                    "Apply the exact pose from Image 2 to the woman from Image 1. "
+                    "She must remain the same person with the same clothing and same background.\n\n"
+                    "Output: full-body photorealistic photo, same style and framing as Image 1."
                 )
 
-            for item in response.data:
-                _save_one_result(task, order_idx, pose_ref_asset.id, item)
-                order_idx += 1
+                # Сброс указателей ДО отправки — на каждой паре (важно!)
+                master_file.seek(0)
+                pose_ref_file.seek(0)
+                images_to_send = [master_file, pose_ref_file]
 
-            total_cost += cost_for_one
+                if task.model_name == "flux-3-image":
+                    response = client.images.edit(
+                        model="flux-3-image",
+                        image=images_to_send,
+                        prompt=prompt,
+                        extra_body={
+                            "resolution": "1K",
+                            "aspect_ratio": "1:1",
+                            "safety_tolerance": 4,
+                        },
+                    )
+                    cost_for_one = 3.69
+                elif task.model_name == "gemini-3.1-flash-image":
+                    response = client.images.edit(
+                        model="gemini-3.1-flash-image",
+                        image=images_to_send,
+                        prompt=prompt,
+                        size="1024x1024",
+                    )
+                    cost_for_one = 18.38
+                elif task.model_name == "gpt-image-2":
+                    response = client.images.edit(
+                        model="gpt-image-2",
+                        image=images_to_send,
+                        prompt=prompt,
+                        size="1024x1024",
+                    )
+                    cost_for_one = 22.11
+                elif task.model_name == "muse-image":
+                    response = client.images.edit(
+                        model="muse-image",
+                        image=images_to_send,
+                        prompt=prompt,
+                        size="1024x1024",
+                        extra_body={"sequential_image_generation": "disabled"},
+                    )
+                    cost_for_one = 1.8
+                elif task.model_name == "qwen-image-2.1-turbo":
+                    response = client.images.edit(
+                        model="qwen-image-2.1-turbo",
+                        image=images_to_send,
+                        prompt=prompt,
+                        size="1024x1024",
+                    )
+                    cost_for_one = 3.31
+                elif task.model_name == "qwen-image-2.1-pro":
+                    response = client.images.edit(
+                        model="qwen-image-2.1-pro",
+                        image=images_to_send,
+                        prompt=prompt,
+                        size="1024x1024",
+                    )
+                    cost_for_one = 8.28
+                else:
+                    raise ValueError(
+                        f"Неизвестная модель для генерации поз: '{task.model_name}'"
+                    )
 
-            pose_ref_file.close()
+                for item in response.data:
+                    _save_one_result(task, order_idx, pose_ref_asset.id, item)
+                    order_idx += 1
+
+                total_cost += cost_for_one
+
+                pose_ref_file.close()
 
         task.assets.set(used_assets)
         return total_cost
 
     finally:
-        master_file.close()
+        for f in master_files:
+            f.close()
 
 
 # ============================================================

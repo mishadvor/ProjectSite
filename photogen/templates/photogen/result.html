@@ -92,10 +92,12 @@
     <div id="spinner" style="border:4px solid #f3f3f3;border-top:4px solid #3498db;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite;"></div>
     <p id="progress-text">Генерация выполняется...</p>
 
-    {% if task.mode == "pose" %}
+    {% if task.mode == "pose" or task.mode == "poses" %}
     <div id="poses-progress" style="max-width:520px;margin:20px 0;padding:12px;
                                     border:1px solid #eee;border-radius:8px;display:none;">
-        <div style="font-weight:bold;margin-bottom:8px;">Прогресс по позам</div>
+        <div style="font-weight:bold;margin-bottom:8px;">
+            {% if task.mode == "poses" %}Прогресс по моделям{% else %}Прогресс по позам{% endif %}
+        </div>
         <div id="poses-list"></div>
     </div>
     {% endif %}
@@ -110,22 +112,35 @@
         const progressText = document.getElementById('progress-text');
 
         function renderPoses(data) {
-            if (mode !== "pose" || !data.poses) return;
+            // ▼ было: if (mode !== "pose" || !data.poses) return;
+            if ((mode !== "pose" && mode !== "poses") || !data.poses) return;
             posesBlock.style.display = 'block';
             posesList.innerHTML = '';
+            // для poses "текущий" — первый невыполненный
+            let currentRef = null;
+            if (mode === "poses") {
+                const next = data.poses.find(p => !p.done);
+                currentRef = next ? next.code : null;
+            }
             data.poses.forEach(p => {
                 const row = document.createElement('div');
                 row.style.padding = '4px 0';
                 let icon, color, extra = '';
                 if (p.done) {
                     icon = '✔'; color = '#28a745';
-                } else if (p.code === data.current_pose) {
+                } else if (
+                    (mode === "pose" && p.code === data.current_pose) ||
+                    (mode === "poses" && p.code === currentRef)
+                ) {
                     icon = '⏳'; color = '#0d6efd'; extra = ' <span style="color:#666;">— генерируется</span>';
                 } else {
                     icon = '○'; color = '#aaa';
                 }
+                const progress = (p.got !== undefined && p.total)
+                    ? ' <span style="color:#666;">(' + p.got + '/' + p.total + ')</span>'
+                    : '';
                 row.innerHTML = '<span style="color:' + color + ';">' + icon + '</span> ' +
-                                '<span>' + p.title + '</span>' + extra;
+                                '<span>' + p.title + '</span>' + progress + extra;
                 posesList.appendChild(row);
             });
 
