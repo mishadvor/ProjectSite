@@ -240,3 +240,20 @@ class WBPriceReference(models.Model):
 
     def __str__(self):
         return f"{self.nm_id} → {self.target_price}"
+
+
+class WBPriceCheckResult(models.Model):
+    """Результат одной проверки цен (сохраняется для отображения на сайте)."""
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="wb_price_checks"
+    )
+    checked_at = models.DateTimeField("Когда проверено", auto_now_add=True)
+    total = models.IntegerField("Всего эталонов", default=0)
+    matched = models.IntegerField("Совпадает", default=0)
+    mismatched = models.IntegerField("Расхождений", default=0)
+    not_found = models.IntegerField("Не найдено", default=0)
+    details = models.TextField("Детали", blank=True)  # текстовый вывод
+
+    class Meta:
+        ordering = ["-checked_at"]

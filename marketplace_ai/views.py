@@ -18,7 +18,7 @@ from .logic.wb import (
     aggregate_funnel_by_article,
     save_funnel_snapshot,
 )
-from .models import UserMarketplaceSettings, WBPriceReference
+from .models import UserMarketplaceSettings, WBPriceReference, WBPriceCheckResult
 from .forms import (
     UserMarketplaceSettingsForm,
     AnalysisSettingsForm,
@@ -753,6 +753,7 @@ def wb_pricer_home_view(request):
     settings_obj, _ = UserMarketplaceSettings.objects.get_or_create(user=request.user)
 
     references_count = WBPriceReference.objects.filter(user=request.user).count()
+    last_check = WBPriceCheckResult.objects.filter(user=request.user).first()
 
     return render(
         request,
@@ -761,6 +762,7 @@ def wb_pricer_home_view(request):
             "references_count": references_count,
             "has_write_token": bool(settings_obj.wb_write_token),
             "sandbox": settings_obj.wb_sandbox,
+            "last_check": last_check,
         },
     )
 

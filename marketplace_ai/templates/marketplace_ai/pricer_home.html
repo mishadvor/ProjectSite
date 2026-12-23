@@ -15,6 +15,16 @@
             {% endif %}
         </span>
     </div>
+        {% if last_check %}
+    <div class="alert alert-info mb-3">
+        <strong>Последняя проверка:</strong> {{ last_check.checked_at|date:"d.m.Y H:i" }}
+        <br>
+        <span class="me-3">✅ Совпадает: {{ last_check.matched }}</span>
+        <span class="me-3">❌ Расхождений: {{ last_check.mismatched }}</span>
+        <span class="me-3">❓ Не найдено: {{ last_check.not_found }}</span>
+        <span>📊 Всего: {{ last_check.total }}</span>
+    </div>
+    {% endif %}
 
     {% if not has_write_token %}
     <div class="alert alert-warning">

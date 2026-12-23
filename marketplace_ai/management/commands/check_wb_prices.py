@@ -16,6 +16,7 @@ from django.contrib.auth.models import User
 from marketplace_ai.models import (
     UserMarketplaceSettings,
     WBPriceReference,
+    WBPriceCheckResult,
 )
 from wbsdk import WBClient
 from wbsdk.exceptions import WBAuthError, WBRateLimitError
@@ -112,7 +113,7 @@ class Command(BaseCommand):
         self.stdout.write(f"Получено товаров с ценами: {len(current_prices)}")
 
         # Сравниваем
-        self._compare(refs, current_prices)
+        self._compare(refs, current_prices, user=user)
 
     def _fetch_all_prices(self, client):
         """
@@ -228,7 +229,7 @@ class Command(BaseCommand):
                 return getattr(item, name)
         return None
 
-    def _compare(self, refs, current_prices):
+    def _compare(self, refs, current_prices, user=None):
         """Сравнивает эталоны с текущими ценами и печатает результат."""
         total = len(refs)
         matched = 0
@@ -251,28 +252,10 @@ class Command(BaseCommand):
 
             cur_discounted = cur.get("discountedPrice")
 
-            # Если price нет — пробуем получить цену через get_size_nm
-            if cur_discounted is None and cur.get("price") is None:
-                print(f"[DEBUG] price=None для {nm_id}, пробуем get_size_nm...")
-                try:
-                    size_response = self._client.prices.get_size_nm(
-                        nmID=nm_id,
-                        limit=100,
-                        offset=0,
-                    )
-                    print(f"[DEBUG] get_size_nm ответ: {size_response}")
-                    print(f"[DEBUG] type: {type(size_response)}")
-                    print(
-                        f"[DEBUG] dir: {[a for a in dir(size_response) if not a.startswith('_')]}"
-                    )
-                    # Попробуем достать данные
-                    if hasattr(size_response, "data"):
-                        print(f"[DEBUG] data: {size_response.data}")
-                except Exception as e:
-                    print(f"[DEBUG] Ошибка get_size_nm: {type(e).__name__}: {e}")
-
+            if cur_discounted is None:
                 self.stdout.write(
-                    f"  ⚠️  {nm_id}: price=None, нужен get_size_nm (см. DEBUG выше)"
+                    f"  ⚠️  {nm_id}: WB не вернул discountedPrice "
+                    f"(price={cur.get('price')}, discount={cur.get('discount')})"
                 )
                 continue
 
@@ -299,3 +282,14 @@ class Command(BaseCommand):
             f"Итого: {total} | совпадает: {matched} | "
             f"расхождений: {mismatched} | не найдено: {not_found}"
         )
+
+        # Сохраняем результат в базу
+        if user:
+            WBPriceCheckResult.objects.create(
+                user=user,
+                total=total,
+                matched=matched,
+                mismatched=mismatched,
+                not_found=not_found,
+                details="",
+            )
