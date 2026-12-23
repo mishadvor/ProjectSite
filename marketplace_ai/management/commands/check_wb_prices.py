@@ -235,6 +235,7 @@ class Command(BaseCommand):
         matched = 0
         mismatched = 0
         not_found = 0
+        details_lines = []
 
         self.stdout.write("")
         self.stdout.write("Сравнение:")
@@ -247,7 +248,9 @@ class Command(BaseCommand):
             cur = current_prices.get(nm_id)
             if not cur:
                 not_found += 1
-                self.stdout.write(f"  ❓ {nm_id}: товар не найден в ценах WB")
+                line = f"❓ {nm_id}: товар не найден в ценах WB"
+                details_lines.append(line)
+                self.stdout.write(f"  {line}")
                 continue
 
             cur_discounted = cur.get("discountedPrice")
@@ -269,13 +272,12 @@ class Command(BaseCommand):
                 mismatched += 1
                 diff = cur_price - ref_price
                 sign = "+" if diff > 0 else ""
-                self.stdout.write(
-                    self.style.WARNING(
-                        f"  ❌ {nm_id}: текущая {cur_price} ₽, "
-                        f"эталон {ref_price} ₽ "
-                        f"(разница {sign}{diff})"
-                    )
+                line = (
+                    f"❌ {nm_id}: текущая {cur_price} ₽, "
+                    f"эталон {ref_price} ₽ (разница {sign}{diff})"
                 )
+                details_lines.append(line)
+                self.stdout.write(self.style.WARNING(f"  {line}"))
 
         self.stdout.write("-" * 70)
         self.stdout.write(
@@ -291,5 +293,5 @@ class Command(BaseCommand):
                 matched=matched,
                 mismatched=mismatched,
                 not_found=not_found,
-                details="",
+                details="\n".join(details_lines),  # список артикулов с расхождениями
             )
