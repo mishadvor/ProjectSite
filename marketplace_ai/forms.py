@@ -1,5 +1,5 @@
 from django import forms
-from .models import UserMarketplaceSettings
+from .models import UserMarketplaceSettings, WBPriceReference
 
 
 class UserMarketplaceSettingsForm(forms.ModelForm):
@@ -70,3 +70,42 @@ class DeleteDataForm(forms.Form):
         label="Дата по",
         widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
     )
+
+
+class WBPriceReferenceForm(forms.ModelForm):
+    """Форма для добавления/редактирования эталонной цены."""
+
+    class Meta:
+        model = WBPriceReference
+        fields = ["nm_id", "target_price", "target_discount"]
+        widgets = {
+            "nm_id": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Например, 264930816",
+                }
+            ),
+            "target_price": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "step": "0.01",
+                    "placeholder": "Например, 1990.00",
+                }
+            ),
+            "target_discount": forms.NumberInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Необязательно",
+                }
+            ),
+        }
+        labels = {
+            "nm_id": "Артикул WB (nm_id)",
+            "target_price": "Целевая цена продавца после скидки (₽)",
+            "target_discount": "Целевая скидка (%)",
+        }
+        help_texts = {
+            "nm_id": "Числовой ID товара на Wildberries",
+            "target_price": "Цена, которую вы устанавливаете в кабинете WB (discountedPrice). СПП не учитывается.",
+            "target_discount": "Можно оставить пустым",
+        }

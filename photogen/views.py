@@ -147,7 +147,7 @@ def generator(request):
         ("master", "Мастер модель"),
         ("location_model", "Модель в локации"),
         ("location", "Локация"),
-        ("man", "Мужчина"),
+        ("man", "Второй человек"),
         ("pose_ref", "Референс позы"),
     ]:
         assets = ImageAsset.objects.filter(category=cat, uploaded_by=request.user)

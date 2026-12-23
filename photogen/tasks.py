@@ -57,6 +57,19 @@ def _get_prompt(kind: str, code: str | None, default: str = "") -> str:
 import io
 
 
+def _detect_image_ext(data: bytes):
+    """Смотрит на первые байты файла и говорит, что это за картинка."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return ".png", "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return ".jpg", "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp", "image/webp"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif", "image/gif"
+    return ".png", "image/png"  # если не поняли — пусть будет png
+
+
 def _pick_asset(category: str, selected: dict = None):
     """Возвращает случайный файл либо конкретный (по id из selected)."""
     selected = selected or {}
@@ -83,9 +96,12 @@ def _pick_asset(category: str, selected: dict = None):
     with open(asset.image.path, "rb") as f:
         file_data = f.read()
 
-    # BytesIO ведет себя как файл, и ему МОЖНО задать имя
+    # ▼▼▼ НОВОЕ: определяем реальный формат файла ▼▼▼
+    ext, mime = _detect_image_ext(file_data)
+
     file_obj = io.BytesIO(file_data)
-    file_obj.name = f"{asset.id}.png"
+    file_obj.name = f"{asset.id}{ext}"  # <-- теперь .png или .webp или .jpg
+    file_obj.content_type = mime  # <-- на всякий случай, чтобы ИИ точно знал
 
     return file_obj, asset
 
@@ -103,7 +119,10 @@ def _save_one_result(task, order_idx: int, pose_key: str, item):
     else:
         return  # битый результат
 
-    filename = f"result_{task.id}_{order_idx+1}_{datetime.now():%Y%m%d_%H%M%S}.png"
+    # ▼▼▼ НОВОЕ: определяем реальный формат по содержимому ▼▼▼
+    ext, mime = _detect_image_ext(image_data)
+
+    filename = f"result_{task.id}_{order_idx+1}_{datetime.now():%Y%m%d_%H%M%S}{ext}"
     result = GenerationResult(task=task, order=order_idx, pose=pose_key)
     result.image.save(filename, ContentFile(image_data), save=True)
 
@@ -130,7 +149,10 @@ def _save_results(task, results):
         else:
             continue
 
-        filename = f"result_{task.id}_{idx+1}_{datetime.now():%Y%m%d_%H%M%S}.png"
+        # ▼▼▼ НОВОЕ: определяем реальный формат по содержимому ▼▼▼
+        ext, mime = _detect_image_ext(image_data)
+
+        filename = f"result_{task.id}_{idx+1}_{datetime.now():%Y%m%d_%H%M%S}{ext}"
         result = GenerationResult(task=task, order=idx, pose=pose_key)
         result.image.save(filename, ContentFile(image_data), save=True)
 

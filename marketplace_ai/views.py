@@ -1,5 +1,5 @@
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django_ratelimit.decorators import ratelimit
 from .logic.wb import (
@@ -18,8 +18,12 @@ from .logic.wb import (
     aggregate_funnel_by_article,
     save_funnel_snapshot,
 )
-from .models import UserMarketplaceSettings
-from .forms import UserMarketplaceSettingsForm, AnalysisSettingsForm
+from .models import UserMarketplaceSettings, WBPriceReference
+from .forms import (
+    UserMarketplaceSettingsForm,
+    AnalysisSettingsForm,
+    WBPriceReferenceForm,
+)
 
 
 @login_required
@@ -700,4 +704,158 @@ def wb_delete_data_view(request):
         request,
         "marketplace_ai/delete_data.html",
         {"form": form, "deleted_count": deleted_count},
+    )
+
+
+@login_required
+def wb_price_references_view(request):
+    """Страница управления эталонными ценами."""
+
+    if request.method == "POST":
+        form = WBPriceReferenceForm(request.POST)
+        if form.is_valid():
+            ref = form.save(commit=False)
+            ref.user = request.user
+            ref.save()
+            messages.success(
+                request,
+                f"Эталонная цена для {ref.nm_id} сохранена: {ref.target_price} ₽",
+            )
+            return redirect("marketplace_ai:wb_price_references")
+    else:
+        form = WBPriceReferenceForm()
+
+    references = WBPriceReference.objects.filter(user=request.user).order_by("nm_id")
+
+    return render(
+        request,
+        "marketplace_ai/price_references.html",
+        {
+            "form": form,
+            "references": references,
+        },
+    )
+
+
+@login_required
+def wb_price_reference_delete_view(request, pk):
+    """Удалить эталонную цену."""
+    ref = get_object_or_404(WBPriceReference, pk=pk, user=request.user)
+    nm_id = ref.nm_id
+    ref.delete()
+    messages.success(request, f"Эталонная цена для {nm_id} удалена")
+    return redirect("marketplace_ai:wb_price_references")
+
+
+@login_required
+def wb_pricer_home_view(request):
+    """Главная страница модуля управления ценами WB."""
+    settings_obj, _ = UserMarketplaceSettings.objects.get_or_create(user=request.user)
+
+    references_count = WBPriceReference.objects.filter(user=request.user).count()
+
+    return render(
+        request,
+        "marketplace_ai/pricer_home.html",
+        {
+            "references_count": references_count,
+            "has_write_token": bool(settings_obj.wb_write_token),
+            "sandbox": settings_obj.wb_sandbox,
+        },
+    )
+
+
+from io import StringIO
+from django.core.management import call_command
+
+
+@login_required
+def wb_pricer_sync_view(request):
+    """Запускает sync_wb_prices и показывает результат на странице."""
+    if request.method != "POST":
+        return redirect("marketplace_ai:wb_pricer_home")
+
+    output = StringIO()
+    error = None
+
+    try:
+        call_command(
+            "sync_wb_prices",
+            user=request.user.username,
+            stdout=output,
+            stderr=output,
+            no_color=True,
+        )
+    except Exception as e:
+        error = f"{type(e).__name__}: {e}"
+
+    result_text = output.getvalue()
+
+    return render(
+        request,
+        "marketplace_ai/pricer_sync_result.html",
+        {
+            "output": result_text,
+            "error": error,
+        },
+    )
+
+
+@login_required
+def wb_price_reference_edit_view(request, pk):
+    """Редактирование эталонной цены."""
+    ref = get_object_or_404(WBPriceReference, pk=pk, user=request.user)
+
+    if request.method == "POST":
+        form = WBPriceReferenceForm(request.POST, instance=ref)
+        if form.is_valid():
+            form.save()
+            messages.success(
+                request,
+                f"Эталонная цена для {ref.nm_id} обновлена: {ref.target_price} ₽",
+            )
+            return redirect("marketplace_ai:wb_price_references")
+    else:
+        form = WBPriceReferenceForm(instance=ref)
+
+    return render(
+        request,
+        "marketplace_ai/price_reference_edit.html",
+        {
+            "form": form,
+            "ref": ref,
+        },
+    )
+
+
+@login_required
+def wb_pricer_check_view(request):
+    """Запускает check_wb_prices и показывает результат (только чтение)."""
+    if request.method != "POST":
+        return redirect("marketplace_ai:wb_pricer_home")
+
+    output = StringIO()
+    error = None
+
+    try:
+        call_command(
+            "check_wb_prices",
+            user=request.user.username,
+            stdout=output,
+            stderr=output,
+            no_color=True,
+        )
+    except Exception as e:
+        error = f"{type(e).__name__}: {e}"
+
+    result_text = output.getvalue()
+
+    return render(
+        request,
+        "marketplace_ai/pricer_sync_result.html",
+        {
+            "output": result_text,
+            "error": error,
+            "title": "Результат проверки цен",
+        },
     )

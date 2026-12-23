@@ -7,10 +7,35 @@ class UserMarketplaceSettings(models.Model):
         User, on_delete=models.CASCADE, related_name="marketplace_settings"
     )
     wb_api_token = models.CharField(
-        "API-токен Wildberries",
+        "API-токен Wildberries (чтение)",
         max_length=500,
         blank=True,
     )
+    wb_prices_read_token = models.CharField(
+        "API-токен WB для чтения цен (боевой)",
+        max_length=500,
+        blank=True,
+        help_text="Токен с категорией «Цены и скидки», уровень «Только чтение»",
+    )
+
+    wb_write_token = models.CharField(
+        "API-токен WB для записи (цены)",
+        max_length=500,
+        blank=True,
+        help_text="Токен с категорией «Цены и скидки» и правом записи",
+    )
+    wb_sandbox_token = models.CharField(
+        "Тестовый токен песочницы WB",
+        max_length=500,
+        blank=True,
+        help_text="Создаётся в ЛК WB → Интеграции по API → Тестовый токен",
+    )
+    wb_sandbox = models.BooleanField(
+        "Режим песочницы WB",
+        default=True,
+        help_text="Включи для тестирования на тестовом контуре WB",
+    )
+
     aitunnel_api_key = models.CharField("Ключ AITUNNEL", max_length=500, blank=True)
 
     def __str__(self):
@@ -172,3 +197,46 @@ class WBFunnelSnapshot(models.Model):
 
     def __str__(self):
         return f"{self.supplier_article or self.nm_id} — {self.report_date}"
+
+
+class WBPriceReference(models.Model):
+    """Эталонная цена и скидка товара (устанавливается вручную)."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="wb_price_references",
+        verbose_name="Пользователь",
+    )
+    nm_id = models.BigIntegerField("Артикул WB")
+    target_price = models.DecimalField(
+        "Целевая цена продавца после скидки (discountedPrice)",
+        max_digits=12,
+        decimal_places=2,
+        help_text="Цена, которую вы устанавливаете в кабинете WB. СПП не учитывается",
+    )
+    target_discount = models.PositiveSmallIntegerField(
+        "Целевая скидка, %",
+        null=True,
+        blank=True,
+        help_text="Необязательно. Если указано, сравнивается и скидка",
+    )
+
+    created_at = models.DateTimeField("Когда создано", auto_now_add=True)
+    updated_at = models.DateTimeField("Когда обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "Эталонная цена WB"
+        verbose_name_plural = "Эталонные цены WB"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "nm_id"],
+                name="unique_user_price_reference_nm",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "nm_id"]),
+        ]
+
+    def __str__(self):
+        return f"{self.nm_id} → {self.target_price}"

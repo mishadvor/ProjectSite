@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Редактирование эталонной цены{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0">Редактирование эталонной цены</h2>
+        <a href="{% url 'marketplace_ai:wb_price_references' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Назад к эталонам
+        </a>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    {{ form.nm_id.label_tag }}
+                    {{ form.nm_id }}
+                    {% if form.nm_id.errors %}
+                        <div class="text-danger small">{{ form.nm_id.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.target_price.label_tag }}
+                    {{ form.target_price }}
+                    {% if form.target_price.errors %}
+                        <div class="text-danger small">{{ form.target_price.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    {{ form.target_discount.label_tag }}
+                    {{ form.target_discount }}
+                    {% if form.target_discount.errors %}
+                        <div class="text-danger small">{{ form.target_discount.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check2"></i> Сохранить
+                    </button>
+                    <a href="{% url 'marketplace_ai:wb_price_references' %}" class="btn btn-outline-secondary">
+                        Отмена
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

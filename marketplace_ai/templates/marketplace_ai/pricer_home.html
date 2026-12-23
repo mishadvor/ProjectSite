@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}ВБ Прайсер — управление ценами{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-currency-exchange"></i> ВБ Прайсер</h2>
+        <span class="badge bg-secondary">
+            {% if sandbox %}
+                🧪 Песочница
+            {% else %}
+                🚀 Боевой режим
+            {% endif %}
+        </span>
+    </div>
+
+    {% if not has_write_token %}
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i>
+        <strong>Токен для записи не задан.</strong>
+        Пока не вставишь токен для записи цен (в <a href="{% url 'marketplace_ai:settings' %}">настройках</a>),
+        модуль сможет <strong>только читать</strong> цены, но не менять их.
+    </div>
+    {% endif %}
+
+    <div class="row g-3">
+
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-list-check"></i> Эталоны цен
+                    </h5>
+                    <p class="card-text text-muted">
+                        Список товаров, для которых ты задал целевую цену.
+                        Это «что должно быть».
+                    </p>
+                    <p class="mb-3">
+                        <span class="badge bg-info">{{ references_count }}</span>
+                        задано эталонов
+                    </p>
+                    <a href="{% url 'marketplace_ai:wb_price_references' %}"
+                       class="btn btn-primary">
+                        <i class="bi bi-pencil-square"></i> Эталоны цен
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-arrow-repeat"></i> Синхронизация цен
+                    </h5>
+                    <p class="card-text text-muted">
+                        Сравнивает текущие цены WB с эталонами и отправляет
+                        изменения. Пока в разработке.
+                    </p>
+                                        <form method="post" action="{% url 'marketplace_ai:wb_pricer_check' %}"
+                          class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i class="bi bi-search"></i> Проверить цены (без изменений)
+                        </button>
+                    </form>
+
+                    <form method="post" action="{% url 'marketplace_ai:wb_pricer_sync' %}"
+                          class="d-inline"
+                          onsubmit="return confirm('Запустить синхронизацию цен? Изменения будут отправлены в WB.');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-play-fill"></i> Запустить синхронизацию
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}
