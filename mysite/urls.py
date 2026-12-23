@@ -26,6 +26,7 @@ urlpatterns = [
     path("aichat/", include("aichat.urls")),
     path("photogen/", include("photogen.urls")),
     path("marketplace/", include("marketplace_ai.urls")),
+    path("captcha/", include("captcha.urls")),
 ]
 
 if settings.DEBUG:

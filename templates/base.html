@@ -217,7 +217,7 @@
     .form-color-15 { background: #17a2b8 !important; }
     .form-color-16 { background: #9C27B0 !important; }
     .form-color-17 { background: #00796b !important; }
-    .form-color-18 { background: #673ab7 !important; }
+    .form-color-18 { background: #c69e25 !important; }
     
     /* === MAIN AREA === */
     main {
@@ -340,10 +340,12 @@
             <i class="bi bi-barcode"></i><span class="nav-text">Форма 2</span>
         </a>
         {% endcomment %}
-        
+
+        {% comment %}
         <a href="{% url 'forms_app:form3' %}" class="nav-link form-color-3">
             <i class="bi bi-geo-alt"></i><span class="nav-text">Ф3 (Регионы)</span>
         </a>
+        {% endcomment %}
         
         <a href="{% url 'forms_app:form4_upload' %}" class="nav-link form-color-4">
             <i class="bi bi-upload"></i><span class="nav-text">Ф4 (Неделя)</span>
@@ -377,10 +379,12 @@
             <i class="bi bi-arrow-repeat"></i><span class="nav-text">Форма 9</span>
         </a>
         {% endcomment %}
-        
+
+        {% comment %}
         <a href="{% url 'forms_app:form10_view' %}" class="nav-link form-color-10">
             <i class="bi bi-lightning"></i><span class="nav-text">Ф10 (Заказы)</span>
         </a>
+        {% endcomment %}
         
         {% comment %}
         <a href="{% url 'forms_app:form11_view' %}" class="nav-link form-color-11">
@@ -388,19 +392,23 @@
         </a>
         {% endcomment %}
         
+        {% comment %}
         <a href="{% url 'forms_app:form12_upload' %}" class="nav-link form-color-12">
             <i class="bi bi-bar-chart-line"></i><span class="nav-text">Ф12 (День)</span>
         </a>
+        {% endcomment %}
         
         {% comment %}
         <a href="{% url 'forms_app:form13_simple' %}" class="nav-link form-color-13">
             <i class="bi bi-check2-square"></i><span class="nav-text">Форма 13</span>
         </a>
         {% endcomment %}
-        
+
+        {% comment %}
         <a href="{% url 'forms_app:form14_list' %}" class="nav-link form-color-14">
             <i class="bi bi-graph-up-arrow"></i><span class="nav-text">Ф14 (Общая)</span>
         </a>
+        {% endcomment %}
         
         {% comment %}
         <a href="{% url 'forms_app:form15_view' %}" class="nav-link form-color-15">
@@ -458,7 +466,7 @@
         <a href="{% url 'marketplace_ai:wb_pricer_home' %}" class="nav-link" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white;">
             <i class="bi bi-currency-exchange"></i><span class="nav-text">ВБ Прайсер</span>
         </a>
-        <a href="{% url 'marketplace_ai:settings' %}" class="nav-link">
+        <a href="{% url 'marketplace_ai:settings' %}" class="nav-link form-color-18">
             <i class="bi bi-key"></i><span class="nav-text">Токены</span>
         </a>
 

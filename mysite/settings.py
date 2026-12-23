@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "aichat",
     "photogen",
     "marketplace_ai",
+    "captcha",
 ]
 
 MIDDLEWARE = [
